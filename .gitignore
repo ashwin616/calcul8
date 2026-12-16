@@ -1,0 +1,33 @@
+
+# Ignore IDE folders everywhere
+.idea/
+
+# Ignore Python cache folders everywhere
+__pycache__/
+.pytest_cache/
+
+# Ignore virtual environments everywhere
+.venv/
+venv/
+vir_env/
+
+# Ignore Python compiled files
+*.pyc
+*.pyo
+*.pyd
+
+# Ignore log files
+*.log
+
+# Ignore environment secrets
+.env
+.env.*
+
+# Ignore build folders
+build/
+dist/
+# Ignore macOS metadata files
+.DS_Store
+
+# Ignore specific CSV file
+agent_email/auth_destination_emails.csv

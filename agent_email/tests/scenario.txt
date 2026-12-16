@@ -1,0 +1,112 @@
+case_1/meta.json — simple subject/body with one invoice PDF
+{
+  "subject": "C8 Test: Single PDF invoice",
+  "body": "This message includes one valid invoice PDF as an attachment.",
+  "cc": [],
+  "bcc": [],
+  "notes": "Validate single-PDF happy path."
+}
+
+case_2/meta.json — 1 image + 1 pdf
+{
+  "subject": "C8 Test: One image + one PDF",
+  "body": "This message has one image and one PDF in attachments.",
+  "cc": [],
+  "bcc": [],
+  "notes": "Ensure mixed image/PDF extraction."
+}
+
+case_3/meta.json — images only (jpg/jpeg/png/heic/heif)
+{
+  "subject": "C8 Test: Images only (jpg/jpeg/png/heic/heif)",
+  "body": "This message attaches only images in supported formats.",
+  "cc": [],
+  "bcc": [],
+  "notes": "No PDFs; verify image-only flow."
+}
+
+case_4/meta.json — 5 PDFs (1 page each)
+{
+  "subject": "C8 Test: Five 1-page PDF invoices",
+  "body": "This message includes 5 single-page PDF invoices.",
+  "cc": [],
+  "bcc": [],
+  "notes": "Check batching of multiple small PDFs."
+}
+
+
+
+case_5/meta.json — 5 PDFs + 5 images (all valid)
+{
+  "subject": "C8 Test: 5 PDFs + 5 images (valid)",
+  "body": "This message includes a combination of valid PDFs and images.",
+  "cc": [],
+  "bcc": [],
+  "notes": "Verify extraction with a larger valid mix."
+}
+
+case_6/meta.json — invalid file types (csv, tiff, etc.)
+{
+  "subject": "C8 Test: Invalid attachment types",
+  "body": "This message includes only invalid file types such as CSV and TIFF.",
+  "cc": [],
+  "bcc": [],
+  "expect_failure": true,
+  "notes": "System should reject or skip invalid types gracefully."
+}
+
+
+case_7/meta.json — mix of valid + invalid
+{
+  "subject": "C8 Test: Mixed valid + invalid attachments",
+  "body": "This message mixes valid PDFs/images with invalid types (e.g., CSV/TIFF).",
+  "cc": [],
+  "bcc": [],
+  "notes": "Valid files should still be processed; invalid skipped/reported."
+}
+
+
+case_8/meta.json — send extracted content to LLM for parsing
+{
+  "subject": "C8 Test: LLM parsing of extracted content",
+  "body": "Attachments contain invoices to be extracted and then sent to the LLM parser.",
+  "cc": [],
+  "bcc": [],
+  "notes": "Post-extraction step routes content to LLM; verify payload formatting."
+}
+
+case_9/meta.json — multiple recipients in to/cc/bcc
+{
+  "subject": "C8 Test: To/CC/BCC recipients",
+  "body": "This message is sent to multiple recipients across To, CC, and BCC.",
+  "to": ["primary.receiver@example.com"],
+  "cc": ["finance.cc@example.com", "ops.cc@example.com"],
+  "bcc": ["audit.bcc@example.com"],
+  "notes": "Validate addressing and privacy of BCC."
+}
+
+case_10/meta.json — extracting when inbox is completely empty
+{
+  "subject": "C8 Test: Inbox empty scenario",
+  "body": "No messages should be present for extraction.",
+  "skip_send": true,
+  "notes": "Receiver’s inbox should be cleared before this test; test extractor’s empty result."
+}
+
+case_11/meta.json — no internet connection
+{
+  "subject": "C8 Test: Simulated network outage",
+  "body": "This scenario simulates a network failure during send or fetch.",
+  "simulate_network_down": true,
+  "notes": "Test should expect timeout/exception paths."
+}
+
+
+case_12/meta.json — 5 multi-page PDFs
+{
+  "subject": "C8 Test: Five multi-page PDF invoices",
+  "body": "This message includes 5 PDFs with multiple pages (scanned/handwritten included).",
+  "cc": [],
+  "bcc": [],
+  "notes": "Validate handling of multi-page PDFs and OCR scenarios."
+}
