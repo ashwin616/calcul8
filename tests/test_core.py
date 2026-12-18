@@ -10,6 +10,24 @@ from calcul9_app.core import LocalLedger, detect_intent, process_mail
 
 
 class CoreTests(unittest.TestCase):
+    def test_multiple_invoice_pdfs_remain_separate(self):
+        try:
+            import pymupdf
+        except ImportError:
+            self.skipTest("PyMuPDF is optional")
+        message = EmailMessage()
+        message.set_content("Two invoices attached.")
+        for number in (1, 2):
+            with pymupdf.open() as pdf:
+                page = pdf.new_page()
+                page.insert_text((72, 72), f"Vendor: Supplier {number}\nInvoice Number: INV-{number}\nTotal: {number}.00")
+                message.add_attachment(pdf.tobytes(), maintype="application", subtype="pdf", filename=f"{number}.pdf")
+        with tempfile.TemporaryDirectory() as folder:
+            ledger = LocalLedger(Path(folder) / "ledger.json")
+            result = process_mail(message.as_bytes(), ledger)
+            self.assertEqual(result["status"], "processed")
+            self.assertEqual([(b["vendor"], b["amount"]) for b in result["data"]], [("Supplier 1", 1), ("Supplier 2", 2)])
+
     def test_demo_and_duplicate(self):
         with tempfile.TemporaryDirectory() as folder:
             ledger = LocalLedger(Path(folder) / "ledger.json")

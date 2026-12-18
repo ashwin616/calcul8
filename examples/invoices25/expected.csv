@@ -1,0 +1,26 @@
+file,format,vendor,invoice_number,amount_usd
+LAB-1001.pdf,text PDF,Willow Paper Co,LAB-1001,37.90
+LAB-1002.pdf,text PDF,North Ridge Tools,LAB-1002,55.02
+LAB-1003.pdf,text PDF,Elm Studio,LAB-1003,74.24
+LAB-1004.pdf,text PDF,Harbor Office Supply,LAB-1004,95.55
+LAB-1005.pdf,text PDF,Cedar Print Works,LAB-1005,28.14
+LAB-1006.pdf,text PDF,Willow Paper Co,LAB-1006,48.40
+LAB-1007.pdf,text PDF,North Ridge Tools,LAB-1007,70.77
+LAB-1008.pdf,text PDF,Elm Studio,LAB-1008,95.24
+LAB-1009.pdf,text PDF,Harbor Office Supply,LAB-1009,121.80
+LAB-1010.pdf,text PDF,Cedar Print Works,LAB-1010,33.39
+LAB-1011.pdf,text PDF,Willow Paper Co,LAB-1011,58.90
+LAB-1012.pdf,text PDF,North Ridge Tools,LAB-1012,86.52
+LAB-1013.pdf,text PDF,Elm Studio,LAB-1013,116.24
+LAB-1014.pdf,text PDF,Harbor Office Supply,LAB-1014,148.05
+LAB-1015.pdf,text PDF,Cedar Print Works,LAB-1015,38.64
+LAB-1016.pdf,scanned PDF,Willow Paper Co,LAB-1016,69.40
+LAB-1017.pdf,scanned PDF,North Ridge Tools,LAB-1017,102.27
+LAB-1018.pdf,scanned PDF,Elm Studio,LAB-1018,137.24
+LAB-1019.pdf,scanned PDF,Harbor Office Supply,LAB-1019,174.30
+LAB-1020.pdf,scanned PDF,Cedar Print Works,LAB-1020,43.89
+LAB-1021.png,handwriting-style PNG,Willow Paper Co,LAB-1021,79.90
+LAB-1022.png,handwriting-style PNG,North Ridge Tools,LAB-1022,118.02
+LAB-1023.png,handwriting-style PNG,Elm Studio,LAB-1023,158.24
+LAB-1024.png,handwriting-style PNG,Harbor Office Supply,LAB-1024,200.55
+LAB-1025.png,handwriting-style PNG,Cedar Print Works,LAB-1025,49.14

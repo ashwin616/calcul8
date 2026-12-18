@@ -29,9 +29,11 @@ build/
 dist/
 # Ignore macOS metadata files
 .DS_Store
+.vscode
 
 # Ignore specific CSV file
 agent_email/auth_destination_emails.csv
 data/
 credentials.json
 gmail_token.json
+/unwanted/

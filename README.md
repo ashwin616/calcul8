@@ -1,46 +1,62 @@
-# Calcul9: local-first email accounting example
+﻿# Calcul9
 
-This rebuilt example reads an email, extracts PDF or image text, recognizes a small set of accounting requests, and applies them to a persistent local ledger. It runs without an API key. Gmail and a QuickBooks sandbox are optional integrations. The older `agent_email/`, `calculate_orchestrator/`, `quickbook_agent/`, and `calculate_common/` packages remain in the repository as legacy code; the working entry point is `calcul9_app`.
+Calcul9 turns an emailed supplier invoice into a QuickBooks sandbox bill. It reads the attachment, extracts the vendor, invoice number and total, and checks those fields before posting. You can try the same workflow offline with a sample email and a local JSON ledger.
 
 ## Run locally
 
-Use Python 3.10 or newer from the repository root. On Windows, `py -3` can replace `python` in these commands:
+From the repository root on Windows, use Python 3.10 or newer:
 
 ```powershell
-python -m calcul9_app demo
-python -m calcul9_app process examples/add_vendor.eml
-python -m calcul9_app process examples/invoice.eml
-python -m calcul9_app demo
-python -m unittest discover -s tests
+py -3 -m venv .venv
+.\.venv\Scripts\python.exe -m pip install -r requirements-gmail.txt
+.\.venv\Scripts\python.exe -m calcul9_app process examples/invoice.eml
 ```
 
-The first command lists the sample vendor. The second adds a vendor. The third records a sample bill. Results and processed email IDs are stored in `data/ledger.json`, which Git ignores. Reprocessing the same message ID returns its saved result instead of applying it again. Delete `data/ledger.json` to reset the *sample* ledger.
+The sample returns `processed` and creates bill **INV-1001** for **Blue Sky Supplies**, **$125.50**, in `data/ledger.json`. This example needs no credentials. The ledger also supports adding vendors and listing vendors, accounts and bills. Run one process at a time against the local ledger.
 
-Supported commands in an email subject or body are `Add vendor: NAME`, `list vendors`, `list accounts`, and `list bills`. An invoice with lines like `Vendor: NAME`, `Invoice Number: NUMBER`, and `Total: 125.50` creates a bill in the local ledger. The same lines can come from an extracted PDF. Missing fields and other requests return `needs_review`. Payments are not implemented. A failed or unsupported attachment also yields `needs_review` before any ledger action.
+## Connect the demo services
 
-## PDF and image extraction
-
-Install the Python dependency:
+Create a private `.env` from the [configuration template](.env.example) on first setup. This PowerShell command preserves an existing configuration:
 
 ```powershell
-python -m pip install -r requirements.txt
+if (!(Test-Path .env)) { Copy-Item .env.example .env }
 ```
 
-Text PDFs use PyMuPDF directly. For scanned PDFs and `.png`, `.jpg`, `.jpeg`, `.tif`, `.tiff`, or `.bmp` images, install the open-source Tesseract executable and put it on `PATH`, or set `TESSERACT_CMD` to its full path. If OCR is unavailable, the result says `needs_review`; it does not silently use empty text. The two included demo emails have no attachments and need no installed packages.
+| Service | Setup |
+| --- | --- |
+| Gmail | Enable the Gmail API and create a Desktop OAuth client. For a personal account in testing mode, add the receiving Gmail address as a test user. Set `GMAIL_CLIENT_ID`, `GMAIL_CLIENT_SECRET` and `CALCUL9_ALLOWED_SENDERS` in `.env`. The last field lists **sender** addresses separated by commas. For a self-email demo, use your own address. [Google setup guide](https://developers.google.com/workspace/gmail/api/quickstart/python) |
+| Groq | Set `GROQ_API_KEY` for image and scanned PDF transcription with `qwen/qwen3.8-27b`. Calcul9 also uses Groq to extract fields from unfamiliar attachment layouts. With this enabled, the relevant image or extracted text is sent to Groq. Text PDFs with recognized fields are processed locally by PyMuPDF. For local OCR without a Groq key, install Tesseract and put it on PATH or set `TESSERACT_CMD`. [Groq vision guide](https://console.groq.com/docs/vision) |
+| QuickBooks | Authorize a sandbox company in the Intuit OAuth Playground with the Accounting scope. Set `QB_REALM_ID` and `QB_ACCESS_TOKEN`. For renewal, enter the same development app's `QB_CLIENT_ID`, `QB_CLIENT_SECRET` and the latest `QB_REFRESH_TOKEN`. After an authorization failure (HTTP 401), Calcul9 refreshes once, saves both new tokens to the private `.env`, and retries. [Intuit OAuth Playground](https://developer.intuit.com/app/developer/playground) |
 
-## Gmail integration
+## Run the interview demo
 
-1. Create a Google Cloud project, enable the Gmail API, configure the OAuth consent screen, and create a **Desktop app** OAuth client. For a testing app, add your Gmail address as a test user.
-2. Install `python -m pip install -r requirements-gmail.txt`.
-3. Put the client ID and secret in the root `.env` as `GMAIL_CLIENT_ID` and `GMAIL_CLIENT_SECRET`. Set `CALCUL9_ALLOWED_SENDERS` to a comma-separated list of addresses authorized to trigger ledger actions, such as `billing@example.com`. See [.env.example](.env.example) for the key names. Existing environment variables take precedence over `.env`.
-4. Run `python -m calcul9_app gmail-once`. A browser opens for consent on the first run. The OAuth token is saved in `data/gmail_token.json` and ignored by Git.
+1. Email yourself the [sample PDF](examples/interview-invoice.pdf) or [sample image](examples/groq-invoice.png). Use **Calcul9 Interview** as the subject and leave the email unread.
+2. Run the command below. On the first run, sign in to Google with the **receiving** account and grant read-only access.
+3. In the connected QuickBooks sandbox, open **Expenses & Bills → Bills → Unpaid**. For the PDF, look for **DEMO-1001**, **Blue Sky Supplies**, **$125.50**. For the image, look for **GROQ-204**, **North Star Demo Supplies**, **$118.00**.
 
-The integration requests `gmail.readonly`, fetches up to 10 unread messages per run, and never changes their read status. Only messages from allowed senders can act on the ledger; without the setting, every message needs review. The local ledger records processed Gmail IDs to prevent repeated actions. Review results with `needs_review` manually; they are not recorded as processed, so the next run will return them again.
+```powershell
+.\.venv\Scripts\python.exe -m calcul9_app gmail-once --provider qbo --max-messages 1 --query 'in:inbox is:unread has:attachment subject:"Calcul9 Interview"'
+```
 
-## Optional QuickBooks sandbox
+Omit `--provider qbo` to rehearse with the local ledger. For continuous processing, replace `gmail-once` with `gmail-poll` and add `--interval 30`. Stop polling with Ctrl+C. Gmail messages retain their read status. A repeated delivery with the same message ID returns its saved result for that provider.
 
-The local ledger is the default. To make supported commands call a QuickBooks sandbox instead, put `QB_REALM_ID` and a valid OAuth `QB_ACCESS_TOKEN` in the root `.env`, then run `python -m calcul9_app process examples/list_vendors.eml --provider qbo`. `QB_BASE_URL` defaults to `https://sandbox-quickbooks.api.intuit.com`. The adapter supports vendor, account, and bill queries and vendor creation. Invoice bill creation is local only; a QBO invoice request returns `needs_review`. The adapter uses an existing access token and does not implement OAuth authorization or refresh; obtain a fresh sandbox token when it expires.
+If the command returns `[]`, check the receiving account, subject, unread status and attachment. If it returns `needs_review`, check the sender allowlist, the extracted fields and any attachment warnings.
 
-## Limits
+## What gets posted
 
-This is a demonstrable workflow, not a production bookkeeping service. The JSON ledger is for one local process, and the intent parser only accepts the commands and invoice format listed above. The legacy services are not used by the rebuilt entry point.
+The sandbox bill uses the invoice total as one expense line assigned to the first active Expense account. Calcul9 matches or creates the vendor. It supports positive USD totals and flags conflicting totals for review. Tables can supply the final amount; individual table rows are not posted as itemized expenses. For a multi-invoice email, each attachment must pass extraction before the batch starts posting.
+
+## Verification
+
+```powershell
+.\.venv\Scripts\python.exe -m unittest discover -s tests -v
+.\.venv\Scripts\python.exe -m examples.invoices25.run_samples
+```
+
+The first command runs the offline regression suite, including malformed invoices, duplicate deliveries, mixed attachments and provider failures. The second processes **25 synthetic invoices** through a temporary local ledger: 15 text PDFs with tables, 5 image-only PDFs and 5 PNGs using handwriting-style fonts. Configure Groq to reproduce the recorded OCR run. The runner checks vendor, invoice number and amount against [expected.csv](examples/invoices25/expected.csv) and writes [results.csv](examples/invoices25/results.csv). All 25 matched in the recorded run.
+
+## Repository layout
+
+- [calcul9_app/](calcul9_app/) contains the active CLI, Gmail reader, attachment extraction, orchestrator, local ledger and QuickBooks adapter.
+- [examples/](examples/) contains sample emails, invoices and the batch runner. [tests/](tests/) contains the automated regression suite.
+- Git ignores the private `.env`, OAuth token and ledger under `data/`, virtual environment, editor settings and local legacy archive `unwanted/`.
