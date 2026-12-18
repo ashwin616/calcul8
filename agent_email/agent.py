@@ -90,7 +90,7 @@ class AgentForEmail:
         sender_email = (
             m.get("from", {}).get("emailAddress", {}).get("address", "").lower()
         )
-        if sender_email == "Jane@calcul8.com".lower():  # TODO : Will remove the hard coded email but for now i am taking sender for system generated as jane
+        if sender_email and sender_email == os.getenv("SENDER_EMAIL", "").strip().lower():
             logger.info(f"Skipping email sent by system: {sender_email}")
             return None
         msg = m

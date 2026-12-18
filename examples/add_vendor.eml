@@ -1,0 +1,8 @@
+From: customer@example.com
+To: accounts@example.com
+Subject: Add vendor: Blue Sky Supplies
+Message-ID: <calcul9-demo-add-vendor@example.com>
+MIME-Version: 1.0
+Content-Type: text/plain; charset="utf-8"
+
+Please add this vendor to our ledger.

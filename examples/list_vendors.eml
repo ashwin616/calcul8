@@ -1,0 +1,8 @@
+From: customer@example.com
+To: accounts@example.com
+Subject: Show all vendors
+Message-ID: <calcul9-demo-list-vendors@example.com>
+MIME-Version: 1.0
+Content-Type: text/plain; charset="utf-8"
+
+Please list all vendors in our ledger.

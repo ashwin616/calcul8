@@ -1,166 +1,46 @@
-# Calcul8
+# Calcul9: local-first email accounting example
 
-AI-powered email ingestion, document OCR, intent orchestration, and QuickBooks Online automation platform.
+This rebuilt example reads an email, extracts PDF or image text, recognizes a small set of accounting requests, and applies them to a persistent local ledger. It runs without an API key. Gmail and a QuickBooks sandbox are optional integrations. The older `agent_email/`, `calculate_orchestrator/`, `quickbook_agent/`, and `calculate_common/` packages remain in the repository as legacy code; the working entry point is `calcul9_app`.
 
----
+## Run locally
 
-## Architecture & Project Structure
-
-The project is organized into four core Python packages:
-
-```text
-calculate_project/
-├── agent_email/              # Microsoft Graph email poller, LLM body cleaner, and AWS Textract OCR agent
-├── calculate_common/         # Shared Pydantic models, settings, LLM client, prompts, and email helpers
-├── calculate_orchestrator/   # FastAPI + LangGraph service for LLM intent detection and workflow routing
-└── quickbook_agent/          # FastAPI service for QuickBooks Online OAuth 2.0 and Accounts/Vendors APIs
-```
-
-### Flow Overview
-1. **`agent_email`** polls configured Microsoft 365 mailboxes (`auth_destination_emails.csv`), strips HTML/signatures from email bodies using an LLM, OCRs PDF/image attachments via PyMuPDF + AWS Textract, and emits `MessageProcessingResult` objects.
-2. **`calculate_orchestrator`** receives user/extracted text via `POST /orchestrator`, detects QuickBooks Online intents with `LLMIntentDetector`, and routes them through `IntentRouter` and LangGraph flows.
-3. **`quickbook_agent`** handles QuickBooks Online OAuth 2.0 authentication (`/callback`), automatic token refresh, and exposes REST endpoints for QuickBooks Accounts and Vendors.
-4. **`calculate_common`** provides shared Pydantic schemas (`UserMessage`, `OrchestratorResponse`, `Account`, `Vendor`, `Bill`), `Settings`, `LlmClient`, and `email_service`.
-
----
-
-## Prerequisites
-
-- **Python** 3.10+ (3.12 / 3.13 compatible)
-- **Microsoft Azure AD App** with Microsoft Graph Application permissions (`Mail.ReadWrite`) and admin consent for `agent_email`
-- **OpenRouter (or OpenAI-compatible) API key** for LLM email cleaning and intent detection
-- **AWS credentials** configured for **Amazon Textract** OCR (used by `agent_email/textract_connector.py`)
-- **Intuit QuickBooks Online Developer App** (`CLIENT_ID`, `CLIENT_SECRET`, `REDIRECT_URI`) for `quickbook_agent`
-
----
-
-## Installation
-
-Create and activate a virtual environment from `calculate_project/`:
+Use Python 3.10 or newer from the repository root. On Windows, `py -3` can replace `python` in these commands:
 
 ```powershell
-python -m venv .venv
-.\.venv\Scripts\Activate.ps1
+python -m calcul9_app demo
+python -m calcul9_app process examples/add_vendor.eml
+python -m calcul9_app process examples/invoice.eml
+python -m calcul9_app demo
+python -m unittest discover -s tests
 ```
 
-Install dependencies for the module(s) you want to run:
+The first command lists the sample vendor. The second adds a vendor. The third records a sample bill. Results and processed email IDs are stored in `data/ledger.json`, which Git ignores. Reprocessing the same message ID returns its saved result instead of applying it again. Delete `data/ledger.json` to reset the *sample* ledger.
+
+Supported commands in an email subject or body are `Add vendor: NAME`, `list vendors`, `list accounts`, and `list bills`. An invoice with lines like `Vendor: NAME`, `Invoice Number: NUMBER`, and `Total: 125.50` creates a bill in the local ledger. The same lines can come from an extracted PDF. Missing fields and other requests return `needs_review`. Payments are not implemented. A failed or unsupported attachment also yields `needs_review` before any ledger action.
+
+## PDF and image extraction
+
+Install the Python dependency:
 
 ```powershell
-pip install -r agent_email/requirements.txt
-pip install -r calculate_orchestrator/requirements.txt
-pip install -r quickbook_agent/requirements.txt
+python -m pip install -r requirements.txt
 ```
 
----
+Text PDFs use PyMuPDF directly. For scanned PDFs and `.png`, `.jpg`, `.jpeg`, `.tif`, `.tiff`, or `.bmp` images, install the open-source Tesseract executable and put it on `PATH`, or set `TESSERACT_CMD` to its full path. If OCR is unavailable, the result says `needs_review`; it does not silently use empty text. The two included demo emails have no attachments and need no installed packages.
 
-## Configuration
+## Gmail integration
 
-### 1. Root `.env` (`calculate_common` / `agent_email`)
-Create a `.env` file in `calculate_project/` (already ignored by `.gitignore`):
+1. Create a Google Cloud project, enable the Gmail API, configure the OAuth consent screen, and create a **Desktop app** OAuth client. For a testing app, add your Gmail address as a test user.
+2. Install `python -m pip install -r requirements-gmail.txt`.
+3. Put the client ID and secret in the root `.env` as `GMAIL_CLIENT_ID` and `GMAIL_CLIENT_SECRET`. Set `CALCUL9_ALLOWED_SENDERS` to a comma-separated list of addresses authorized to trigger ledger actions, such as `billing@example.com`. See [.env.example](.env.example) for the key names. Existing environment variables take precedence over `.env`.
+4. Run `python -m calcul9_app gmail-once`. A browser opens for consent on the first run. The OAuth token is saved in `data/gmail_token.json` and ignored by Git.
 
-```dotenv
-# Microsoft Graph / Azure AD
-MS_TENANT_ID=your-tenant-id
-MS_CLIENT_ID=your-client-id
-MS_CLIENT_SECRET=your-client-secret
+The integration requests `gmail.readonly`, fetches up to 10 unread messages per run, and never changes their read status. Only messages from allowed senders can act on the ledger; without the setting, every message needs review. The local ledger records processed Gmail IDs to prevent repeated actions. Review results with `needs_review` manually; they are not recorded as processed, so the next run will return them again.
 
-# LLM / OpenRouter
-OPENAI_ROUTER_URL=https://openrouter.ai/api/v1/chat/completions
-OPENAI_ROUTER_KEY=your-openrouter-api-key
-LLM_MODEL=anthropic/claude-3.5-sonnet
+## Optional QuickBooks sandbox
 
-# Email polling settings
-POLL_INTERVAL_SECONDS=30
-GRAPH_SCOPE=https://graph.microsoft.com/.default
-MAIL_FOLDER=inbox
-SENT_MAIL_FOLDER=SentItems
-INBOX_MAIL_FOLDER=inbox
-LOG_LEVEL=INFO
+The local ledger is the default. To make supported commands call a QuickBooks sandbox instead, put `QB_REALM_ID` and a valid OAuth `QB_ACCESS_TOKEN` in the root `.env`, then run `python -m calcul9_app process examples/list_vendors.eml --provider qbo`. `QB_BASE_URL` defaults to `https://sandbox-quickbooks.api.intuit.com`. The adapter supports vendor, account, and bill queries and vendor creation. Invoice bill creation is local only; a QBO invoice request returns `needs_review`. The adapter uses an existing access token and does not implement OAuth authorization or refresh; obtain a fresh sandbox token when it expires.
 
-# Optional default sender (used by calculate_common/email/email_service.py)
-SENDER_TENANT_ID=your-tenant-id
-SENDER_CLIENT_ID=your-client-id
-SENDER_CLIENT_SECRET=your-client-secret
-SENDER_EMAIL=sender@yourdomain.com
-```
+## Limits
 
-### 2. Destination Mailboxes CSV (`agent_email`)
-Create `agent_email/auth_destination_emails.csv` (ignored by `.gitignore`) with the following header and one row per mailbox:
-
-```csv
-TENANT_ID,CLIENT_ID,CLIENT_SECRET,EMAIL
-11111111-2222-3333-4444-555555555555,aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee,your-client-secret,ap@yourdomain.com
-```
-
-See [agent_email/README.md](agent_email/README.md) for detailed mailbox permissions, logging, and troubleshooting.
-
-### 3. QuickBooks OAuth `.env` (`quickbook_agent/.env`)
-Configure QuickBooks Online credentials in `quickbook_agent/.env` (or root `.env`):
-
-```dotenv
-CLIENT_ID=your-quickbooks-client-id
-CLIENT_SECRET=your-quickbooks-client-secret
-REDIRECT_URI=http://localhost:8000/callback
-ENVIRONMENT=sandbox
-BASE_URL=https://sandbox-quickbooks.api.intuit.com
-REALM_ID=your-realm-id
-```
-
----
-
-## Running the Services
-
-Run commands from the `calculate_project/` root directory (ensuring `PYTHONPATH` includes `.` when running submodules):
-
-### Email Ingestion Agent
-```powershell
-python agent_email/run_agent.py
-```
-
-### AI Orchestrator Service (FastAPI)
-```powershell
-$env:PYTHONPATH = "."
-uvicorn orchestrator:app --app-dir calculate_orchestrator --host 0.0.0.0 --port 8001 --reload
-```
-
-### QuickBooks Sync Service (FastAPI)
-```powershell
-$env:PYTHONPATH = ".;quickbook_agent"
-uvicorn quickbook_agent.main:app --host 0.0.0.0 --port 8000 --reload
-```
-
----
-
-## API Endpoints
-
-### `calculate_orchestrator`
-| Method | Path | Description |
-| :--- | :--- | :--- |
-| `POST` | `/orchestrator` | Accepts `UserMessage` (`message`, `realmid`), detects QuickBooks intents via LLM, and routes them through LangGraph workflows. |
-
-### `quickbook_agent`
-| Method | Path | Description |
-| :--- | :--- | :--- |
-| `GET` | `/callback` | Handles the Intuit QuickBooks OAuth 2.0 callback (`code`, `realmId`) and stores access/refresh tokens. |
-| `GET` | `/api/accounts/` | Fetches all accounts from QuickBooks Online. |
-| `GET` | `/api/vendors/` | Fetches all vendors from QuickBooks Online. |
-
----
-
-## Testing
-
-Tests for the email agent live in `agent_email/tests/` and `agent_email/test_dir/`:
-
-```powershell
-$env:PYTHONPATH = ".;agent_email"
-pytest agent_email/tests
-```
-
-For integration email flow tests in `agent_email/test_dir/test_email_flow.py`, set `TEST_SENDER_*` and `TEST_RECEIVER_*` environment variables in `.env` before running.
-
----
-
-## Security Notes
-
-- Never commit `.env`, `quickbook_agent/.env`, or `agent_email/auth_destination_emails.csv` to Git (all are excluded in `.gitignore`).
-- Always use least-privilege permissions for Azure AD, AWS IAM (Textract), and QuickBooks Online OAuth apps, and rotate credentials regularly.
+This is a demonstrable workflow, not a production bookkeeping service. The JSON ledger is for one local process, and the intent parser only accepts the commands and invoice format listed above. The legacy services are not used by the rebuilt entry point.

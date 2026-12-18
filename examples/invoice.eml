@@ -1,0 +1,10 @@
+From: billing@example.com
+To: accounts@example.com
+Subject: Invoice for office supplies
+Message-ID: <calcul9-demo-invoice@example.com>
+MIME-Version: 1.0
+Content-Type: text/plain; charset="utf-8"
+
+Vendor: Blue Sky Supplies
+Invoice Number: INV-1001
+Total: $125.50

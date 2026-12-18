@@ -22,6 +22,7 @@ vir_env/
 # Ignore environment secrets
 .env
 .env.*
+!.env.example
 
 # Ignore build folders
 build/
@@ -31,3 +32,6 @@ dist/
 
 # Ignore specific CSV file
 agent_email/auth_destination_emails.csv
+data/
+credentials.json
+gmail_token.json
